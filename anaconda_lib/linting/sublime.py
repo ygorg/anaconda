@@ -367,7 +367,30 @@ def run_linter(view=None, hook=None):
         'python_interpreter': get_settings(view, 'python_interpreter', ''),
     }
 
-    text = view.substr(sublime.Region(0, view.size()))
+    if view.settings().get('syntax') == "Packages/Markdown/Markdown.sublime-syntax":
+        # If the document is markdown there's possibly multiple code snippets
+        # Gather the different code snippets
+        regions = view.find_by_selector("source.python")
+        # Reconstruct a document by adding empty lines between two code
+        #  snippets
+        line = 0
+        text = ""
+        for r in regions:
+            region_line_offset = view.rowcol(r.begin())[0]
+            code_snippet = view.substr(r)
+            region_line_length = code_snippet.count('\n')
+            # Adding big empty comment to prevent too many blank lines
+            text += '\n"""'
+            text += '\n' * (region_line_offset - line - 2)
+            text += '"""\n' + code_snippet
+            line += (region_line_offset - line) + region_line_length
+        # Ignoring module import not at top of the file (there's no file),
+        #  needing two blank lines before and after function definition
+        #  (happens when defining function at beginning of a snippet)
+        settings['pep8_ignore'] += ['E402', 'E305', 'E302']
+    else:
+        text = view.substr(sublime.Region(0, view.size()))
+
     data = {
         'vid': view.id(),
         'code': text,
